@@ -85,7 +85,10 @@
   .detalle ul,.detalle ol{margin:.2rem 0;padding-left:1.3rem}
   .detalle .acciones{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem;align-items:center}
   a{color:var(--tomate)}
-  form.add{background:#fff;border:1px solid var(--borde);border-radius:1rem;padding:1.2rem;margin-top:2.2rem;scroll-margin-top:180px}
+  #anadir-dialog{border:1px solid var(--borde);border-radius:1rem;max-width:680px;width:calc(100% - 2rem);padding:0}
+  #anadir-dialog::backdrop{background:rgba(0,0,0,.45)}
+  .anadir-contenido{padding:1.25rem}
+  form.add{background:#fff;border:0;border-radius:0;padding:0}
   form.add h2{margin-top:0}
   form.add .grid-form{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
   form.add label{display:block;font-weight:600;font-size:.92rem}
@@ -148,7 +151,14 @@
 <main class="wrap">
   <p id="estado">Cargando recetas…</p>
   <section class="grid" id="lista" aria-live="polite" aria-label="Lista de recetas"></section>
+</main>
 
+<dialog id="detalle-dialog" aria-label="Detalle de la receta">
+  <div class="detalle" id="detalle"></div>
+</dialog>
+
+<dialog id="anadir-dialog" aria-label="Añadir una receta manual">
+  <div class="anadir-contenido">
   <form class="add" id="form-manual">
     <h2>Añadir una receta manual</h2>
     <p>Se guarda solo en este navegador (localStorage). No se sincroniza con otros dispositivos.</p>
@@ -167,13 +177,10 @@
       <label class="full"><span>Ingredientes (uno por línea)</span><textarea id="m-ingredientes" rows="4"></textarea></label>
       <label class="full"><span>Pasos (uno por línea)</span><textarea id="m-pasos" rows="4"></textarea></label>
     </div>
-    <p><button type="submit">Guardar receta manual</button></p>
+    <p><button type="submit">Guardar receta manual</button> <button type="button" class="secundario" id="anadir-cerrar">Cerrar</button></p>
     <p id="form-aviso" role="status"></p>
   </form>
-</main>
-
-<dialog id="detalle-dialog" aria-label="Detalle de la receta">
-  <div class="detalle" id="detalle"></div>
+  </div>
 </dialog>
 
 <footer>
@@ -214,7 +221,8 @@ function setVista(vista) {
     b.setAttribute("aria-pressed", String(b.dataset.vista === vista));
   });
   if (vista === "anadir") {
-    $("form-manual").scrollIntoView({behavior:"smooth"});
+    const dlg = $("anadir-dialog");
+    if (!dlg.open) dlg.showModal();
     $("m-titulo").focus();
     return;
   }
@@ -223,6 +231,10 @@ function setVista(vista) {
 document.querySelectorAll(".pestana[data-vista]").forEach(b => {
   b.addEventListener("click", () => setVista(b.dataset.vista));
 });
+$("anadir-dialog").addEventListener("close", () => {
+  if (vistaActual === "anadir") setVista("todas");
+});
+$("anadir-cerrar").addEventListener("click", () => $("anadir-dialog").close());
 
 function renderPildoras() {
   const conteos = {};
@@ -389,6 +401,7 @@ $("form-manual").addEventListener("submit", e => {
   guardar();
   e.target.reset();
   $("form-aviso").textContent = "Receta manual guardada en este navegador.";
+  $("anadir-dialog").close();
   setVista("todas");
   render();
 });
