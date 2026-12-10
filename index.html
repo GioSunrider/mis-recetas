@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recetas guardadas — Recetario de Jorge</title>
+<style>
+  :root{
+    --verde:#0f3d2e; --verde-claro:#e6efe9; --tomate:#c0392b; --tomate-claro:#fdecea;
+    --texto:#1c2420; --muted:#5f6b64; --borde:#d9e2db; --fondo:#f7f8f5; --tarjeta:#ffffff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto);line-height:1.5}
+  header{background:var(--verde);color:#fff;padding:2rem 1rem 1.5rem}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 1rem}
+  header h1{margin:0 0 .25rem;font-size:2rem;line-height:1.15}
+  header p{margin:0;opacity:.92}
+  .controls{background:#fff;border-bottom:1px solid var(--borde);padding:1rem 0;position:sticky;top:0;z-index:10}
+  .controls .wrap{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+  input[type="search"],select,textarea,input[type="text"],input[type="url"]{font:inherit;padding:.6rem .7rem;border:1px solid var(--borde);border-radius:.6rem;background:#fff;width:100%}
+  #buscador{flex:1 1 260px}
+  #filtro-categoria{flex:0 1 220px}
+  label.fav-only{display:flex;gap:.4rem;align-items:center;white-space:nowrap}
+  #contador{font-weight:700;color:var(--verde)}
+  main{padding:1.25rem 0 3rem}
+  #estado{color:var(--muted);margin:.5rem 0 1rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
+  .card{background:var(--tarjeta);border:1px solid var(--borde);border-radius:1rem;overflow:hidden;display:flex;flex-direction:column;cursor:pointer}
+  .card:hover{box-shadow:0 4px 18px rgba(15,61,46,.12)}
+  .banda{height:.45rem}
+  .card-body{padding:1rem;display:flex;flex-direction:column;gap:.45rem;flex:1}
+  .card h2{margin:0;font-size:1.08rem;line-height:1.3}
+  .autor{color:var(--muted);font-size:.92rem}
+  .resumen{margin:0;flex:1}
+  .meta{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+  .categoria{display:inline-block;background:var(--verde-claro);color:var(--verde);border-radius:999px;padding:.15rem .6rem;font-size:.82rem;font-weight:700}
+  .marca{display:inline-block;background:var(--tomate-claro);color:var(--tomate);border-radius:999px;padding:.15rem .6rem;font-size:.82rem;font-weight:700}
+  .card-acciones{display:flex;gap:.5rem;margin-top:.5rem}
+  button{font:inherit;cursor:pointer;border-radius:.6rem;border:1px solid var(--verde);background:var(--verde);color:#fff;padding:.55rem .85rem}
+  button.secundario{background:#fff;color:var(--verde)}
+  button.peligro{background:#fff;color:var(--tomate);border-color:var(--tomate)}
+  .card-acciones button{flex:1;padding:.45rem .5rem;font-size:.9rem}
+  dialog{border:1px solid var(--borde);border-radius:1rem;max-width:680px;width:calc(100% - 2rem);padding:0}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  .detalle{padding:1.25rem}
+  .detalle h2{margin-top:.4rem}
+  .detalle h3{color:var(--verde);margin:1.1rem 0 .4rem}
+  .detalle ul,.detalle ol{margin:.2rem 0;padding-left:1.3rem}
+  .detalle .acciones{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+  a{color:var(--tomate)}
+  form.add{background:#fff;border:1px solid var(--borde);border-radius:1rem;padding:1rem;margin-top:2rem}
+  form.add .grid-form{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+  form.add label{display:block;font-weight:600;font-size:.92rem}
+  form.add label span{display:block;margin-bottom:.25rem}
+  .full{grid-column:1 / -1}
+  footer{color:var(--muted);padding:1.5rem 0 2.5rem;font-size:.9rem}
+  @media (max-width:640px){
+    header h1{font-size:1.6rem}
+    form.add .grid-form{grid-template-columns:1fr}
+    .controls{position:static}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Recetas guardadas</h1>
+    <p>El recetario de Jorge, a partir de sus reels guardados de comida en Instagram.</p>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="wrap">
+    <input type="search" id="buscador" placeholder="Buscar por título, ingrediente o autor…" aria-label="Buscador de recetas">
+    <select id="filtro-categoria" aria-label="Filtro por categoría">
+      <option value="">Todas las categorías</option>
+    </select>
+    <label class="fav-only"><input type="checkbox" id="solo-favoritas"> Solo favoritas</label>
+    <span id="contador" aria-live="polite"></span>
+  </div>
+</div>
+
+<main class="wrap">
+  <p id="estado">Cargando recetas…</p>
+  <section class="grid" id="lista" aria-live="polite"></section>
+
+  <form class="add" id="form-manual">
+    <h2>Añadir una receta manual</h2>
+    <p>Se guarda solo en este navegador (localStorage). No se sincroniza con otros dispositivos.</p>
+    <div class="grid-form">
+      <label><span>Título *</span><input type="text" id="m-titulo" required></label>
+      <label><span>Autor</span><input type="text" id="m-autor" placeholder="Tu nombre o @usuario"></label>
+      <label><span>Categoría</span>
+        <select id="m-categoria">
+          <option>Freidora de aire</option><option>Arroces</option><option>Carnes</option>
+          <option>Pastas</option><option>Pescados y mariscos</option><option>Huevos</option>
+          <option>Verduras y legumbres</option><option>Postres</option><option>Otros</option>
+        </select>
+      </label>
+      <label><span>Enlace al reel (opcional)</span><input type="url" id="m-enlace" placeholder="https://www.instagram.com/reel/…"></label>
+      <label class="full"><span>Resumen</span><textarea id="m-resumen" rows="2"></textarea></label>
+      <label class="full"><span>Ingredientes (uno por línea)</span><textarea id="m-ingredientes" rows="4"></textarea></label>
+      <label class="full"><span>Pasos (uno por línea)</span><textarea id="m-pasos" rows="4"></textarea></label>
+    </div>
+    <p><button type="submit">Guardar receta manual</button></p>
+    <p id="form-aviso" role="status"></p>
+  </form>
+</main>
+
+<dialog id="detalle-dialog">
+  <div class="detalle" id="detalle"></div>
+</dialog>
+
+<footer>
+  <div class="wrap">
+    <p>94 recetas importadas de la colección «Comida» de Instagram. Las tarjetas no llevan foto: Instagram no expone miniaturas de los reels guardados. Los favoritos, las marcas de «Ya la cociné» y las recetas manuales se guardan solo en tu navegador.</p>
+  </div>
+</footer>
+
+<script>
+const COLORES = {
+  "Freidora de aire": "#c0392b", "Arroces": "#b7791f", "Carnes": "#7b2d26",
+  "Pastas": "#0f3d2e", "Pescados y mariscos": "#1d6f7a", "Huevos": "#d97706",
+  "Verduras y legumbres": "#2f7d32", "Postres": "#8e44ad", "Otros": "#5f6b64"
+};
+const colorCategoria = c => COLORES[c] || "#5f6b64";
+
+let recetas = []; // importadas desde recipes.json
+let manuales = JSON.parse(localStorage.getItem("recetas-manuales") || "[]");
+let favoritas = new Set(JSON.parse(localStorage.getItem("recetas-favoritas") || "[]"));
+let cocinadas = new Set(JSON.parse(localStorage.getItem("recetas-cocinadas") || "[]"));
+
+const $ = id => document.getElementById(id);
+const guardar = () => {
+  localStorage.setItem("recetas-manuales", JSON.stringify(manuales));
+  localStorage.setItem("recetas-favoritas", JSON.stringify([...favoritas]));
+  localStorage.setItem("recetas-cocinadas", JSON.stringify([...cocinadas]));
+};
+const todas = () => [...recetas, ...manuales];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+
+function render() {
+  const q = $("buscador").value.trim().toLowerCase();
+  const cat = $("filtro-categoria").value;
+  const soloFav = $("solo-favoritas").checked;
+  const filtradas = todas().filter(r => {
+    if (cat && r.category !== cat) return false;
+    if (soloFav && !favoritas.has(r.mediaId || r.id)) return false;
+    if (!q) return true;
+    const texto = [r.title, r.authorName, r.authorUsername, r.summary, ...(r.ingredients || []), ...(r.tags || [])].join(" ").toLowerCase();
+    return texto.includes(q);
+  });
+  $("contador").textContent = filtradas.length + " de " + todas().length + " recetas";
+  $("estado").textContent = filtradas.length ? "" : "No hay recetas con esos filtros.";
+  $("lista").innerHTML = filtradas.map(r => {
+    const id = r.mediaId || r.id;
+    const fav = favoritas.has(id), coc = cocinadas.has(id);
+    return `<article class="card" data-id="${esc(id)}" tabindex="0">
+      <div class="banda" style="background:${colorCategoria(r.category)}"></div>
+      <div class="card-body">
+        <h2>${esc(r.title)}</h2>
+        <p class="autor">@${esc(r.authorUsername || "")}${r.authorName ? " · " + esc(r.authorName) : ""}</p>
+        <p class="resumen">${esc(r.summary || "")}</p>
+        <div class="meta"><span class="categoria">${esc(r.category || "Otros")}</span>
+        ${fav ? '<span class="marca">★ Favorita</span>' : ""}
+        ${coc ? '<span class="marca">✓ Ya la cociné</span>' : ""}</div>
+        <div class="card-acciones">
+          <button type="button" class="secundario" data-accion="fav">${fav ? "Quitar favorita" : "★ Favorita"}</button>
+          <button type="button" class="secundario" data-accion="coc">${coc ? "✓ Ya la cociné" : "Ya la cociné"}</button>
+        </div>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function abrirDetalle(id) {
+  const r = todas().find(x => (x.mediaId || x.id) === id);
+  if (!r) return;
+  const fav = favoritas.has(id), coc = cocinadas.has(id);
+  $("detalle").innerHTML = `
+    <div class="banda" style="background:${colorCategoria(r.category)};height:.45rem;border-radius:.4rem"></div>
+    <h2>${esc(r.title)}</h2>
+    <p class="autor">@${esc(r.authorUsername || "")}${r.authorName ? " · " + esc(r.authorName) : ""} · <span class="categoria">${esc(r.category || "Otros")}</span></p>
+    <p>${esc(r.summary || "")}</p>
+    <h3>Ingredientes</h3>
+    <ul>${(r.ingredients || []).map(i => `<li>${esc(i)}</li>`).join("") || "<li>Sin ingredientes anotados.</li>"}</ul>
+    <h3>Pasos</h3>
+    <ol>${(r.steps || []).map(p => `<li>${esc(p)}</li>`).join("") || "<li>Sin pasos anotados.</li>"}</ol>
+    <div class="acciones">
+      <button type="button" id="d-fav">${fav ? "Quitar favorita" : "★ Favorita"}</button>
+      <button type="button" class="secundario" id="d-coc">${coc ? "✓ Ya la cociné" : "Ya la cociné"}</button>
+      ${r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">Ver el reel en Instagram ↗</a>` : ""}
+      <button type="button" class="secundario" id="d-cerrar">Cerrar</button>
+    </div>`;
+  const dlg = $("detalle-dialog");
+  if (!dlg.open) dlg.showModal();
+  $("d-cerrar").onclick = () => dlg.close();
+  $("d-fav").onclick = () => { toggle(favoritas, id); render(); abrirDetalle(id); };
+  $("d-coc").onclick = () => { toggle(cocinadas, id); render(); abrirDetalle(id); };
+}
+const toggle = (set, id) => { set.has(id) ? set.delete(id) : set.add(id); guardar(); };
+
+$("lista").addEventListener("click", e => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  const id = card.dataset.id;
+  const btn = e.target.closest("button");
+  if (btn) {
+    if (btn.dataset.accion === "fav") toggle(favoritas, id);
+    if (btn.dataset.accion === "coc") toggle(cocinadas, id);
+    render();
+  } else {
+    abrirDetalle(id);
+  }
+});
+$("lista").addEventListener("keydown", e => {
+  if (e.key === "Enter") { const card = e.target.closest(".card"); if (card) abrirDetalle(card.dataset.id); }
+});
+["buscador", "filtro-categoria", "solo-favoritas"].forEach(id => $(id).addEventListener("input", render));
+
+$("form-manual").addEventListener("submit", e => {
+  e.preventDefault();
+  const titulo = $("m-titulo").value.trim();
+  if (!titulo) return;
+  const lineas = v => v.split("\n").map(s => s.trim()).filter(Boolean);
+  manuales.push({
+    id: "manual-" + Date.now(),
+    title: titulo,
+    authorName: $("m-autor").value.trim(),
+    authorUsername: $("m-autor").value.trim().replace(/^@/, ""),
+    category: $("m-categoria").value,
+    summary: $("m-resumen").value.trim(),
+    ingredients: lineas($("m-ingredientes").value),
+    steps: lineas($("m-pasos").value),
+    tags: [],
+    permalink: $("m-enlace").value.trim() || null
+  });
+  guardar();
+  e.target.reset();
+  $("form-aviso").textContent = "Receta manual guardada en este navegador.";
+  render();
+});
+
+fetch("recipes.json")
+  .then(r => { if (!r.ok) throw new Error("No se pudo cargar recipes.json"); return r.json(); })
+  .then(data => {
+    recetas = data;
+    const cats = [...new Set(recetas.map(r => r.category).filter(Boolean))].sort();
+    cats.forEach(c => {
+      const o = document.createElement("option");
+      o.value = c; o.textContent = c;
+      $("filtro-categoria").appendChild(o);
+    });
+    render();
+  })
+  .catch(err => { $("estado").textContent = "No se pudieron cargar las recetas: " + err.message; });
+</script>
+</body>
+</html>
