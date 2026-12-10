@@ -6,39 +6,74 @@
 <title>Recetas guardadas — Recetario de Jorge</title>
 <style>
   :root{
-    --verde:#0f3d2e; --verde-claro:#e6efe9; --tomate:#c0392b; --tomate-claro:#fdecea;
-    --texto:#1c2420; --muted:#5f6b64; --borde:#d9e2db; --fondo:#f7f8f5; --tarjeta:#ffffff;
+    --verde:#0f3d2e; --verde-oscuro:#0a2b20; --verde-claro:#e6efe9; --verde-suave:#d8e8dd;
+    --tomate:#c0392b; --tomate-oscuro:#96281b; --tomate-claro:#fdecea;
+    --crema:#faf6ef; --texto:#1c2420; --muted:#5f6b64; --borde:#d9e2db; --fondo:#f7f8f5; --tarjeta:#ffffff;
+    --sombra:0 4px 18px rgba(15,61,46,.10);
+    --sombra-hover:0 12px 28px rgba(15,61,46,.18);
   }
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto);line-height:1.5}
-  header{background:var(--verde);color:#fff;padding:2rem 1rem 1.5rem}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto);line-height:1.55}
+  h1,h2{font-family:Georgia,"Times New Roman",serif;letter-spacing:.01em}
   .wrap{max-width:1080px;margin:0 auto;padding:0 1rem}
-  header h1{margin:0 0 .25rem;font-size:2rem;line-height:1.15}
-  header p{margin:0;opacity:.92}
-  .controls{background:#fff;border-bottom:1px solid var(--borde);padding:1rem 0;position:sticky;top:0;z-index:10}
-  .controls .wrap{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+  :focus-visible{outline:3px solid var(--tomate);outline-offset:2px;border-radius:.4rem}
+
+  /* Cabecera cálida */
+  header.hero{background:linear-gradient(160deg,var(--verde-oscuro) 0%,var(--verde) 62%,#14573f 100%);color:#fff;padding:2.6rem 1rem 2.2rem}
+  header.hero h1{margin:0 0 .4rem;font-size:2.4rem;line-height:1.1}
+  header.hero h1 em{color:#f6c453;font-style:normal}
+  header.hero p.sub{margin:0;opacity:.94;max-width:640px;font-size:1.06rem}
+  .stats{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.4rem;list-style:none;padding:0}
+  .stats li{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:.4rem .9rem;font-size:.92rem}
+  .stats li strong{font-size:1.05rem}
+
+  /* Barra de navegación sticky */
+  nav.navegacion{background:#fff;border-bottom:1px solid var(--borde);position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(15,61,46,.06)}
+  nav.navegacion .wrap{padding-top:.7rem;padding-bottom:.7rem;display:flex;flex-direction:column;gap:.65rem}
+  .pestanas{display:flex;gap:.5rem;overflow-x:auto;padding-bottom:.15rem;scrollbar-width:thin}
+  .pestana{flex:0 0 auto;border:1px solid var(--borde);background:#fff;color:var(--verde);border-radius:999px;padding:.5rem 1rem;font-weight:700;cursor:pointer}
+  .pestana[aria-pressed="true"]{background:var(--verde);color:#fff;border-color:var(--verde)}
+  .pestana.anadir{background:var(--tomate);border-color:var(--tomate);color:#fff}
+  .pestana.anadir[aria-pressed="true"]{background:var(--tomate-oscuro)}
+  .fila-busqueda{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
   input[type="search"],select,textarea,input[type="text"],input[type="url"]{font:inherit;padding:.6rem .7rem;border:1px solid var(--borde);border-radius:.6rem;background:#fff;width:100%}
-  #buscador{flex:1 1 260px}
-  #filtro-categoria{flex:0 1 220px}
-  label.fav-only{display:flex;gap:.4rem;align-items:center;white-space:nowrap}
+  #buscador{flex:1 1 240px;min-width:180px}
+  #orden{flex:0 1 210px}
+  #filtro-categoria{flex:0 1 200px}
+  label.fav-only{display:flex;gap:.4rem;align-items:center;white-space:nowrap;font-size:.92rem}
+  .btn-azar{border-color:var(--tomate);background:var(--tomate);color:#fff}
+  .grupo-vista{display:flex;gap:.35rem;margin-left:auto}
+  .grupo-vista button{padding:.55rem .7rem}
+  button{font:inherit;cursor:pointer;border-radius:.6rem;border:1px solid var(--verde);background:var(--verde);color:#fff;padding:.55rem .85rem}
+  button.secundario{background:#fff;color:var(--verde)}
+  button.peligro{background:#fff;color:var(--tomate);border-color:var(--tomate)}
+  button[aria-pressed="true"].secundario{background:var(--verde-claro)}
+  .pildoras{display:flex;gap:.5rem;overflow-x:auto;padding:.15rem 0 .3rem;scrollbar-width:thin}
+  .pildora{flex:0 0 auto;border:1px solid var(--borde);background:var(--crema);color:var(--texto);border-radius:999px;padding:.4rem .85rem;font-size:.9rem;font-weight:600}
+  .pildora[aria-pressed="true"]{background:var(--verde);color:#fff;border-color:var(--verde)}
+  .pildora .n{opacity:.75;font-weight:400}
   #contador{font-weight:700;color:var(--verde)}
-  main{padding:1.25rem 0 3rem}
+
+  main{padding:1.5rem 0 3rem}
   #estado{color:var(--muted);margin:.5rem 0 1rem}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
-  .card{background:var(--tarjeta);border:1px solid var(--borde);border-radius:1rem;overflow:hidden;display:flex;flex-direction:column;cursor:pointer}
-  .card:hover{box-shadow:0 4px 18px rgba(15,61,46,.12)}
-  .banda{height:.45rem}
-  .card-body{padding:1rem;display:flex;flex-direction:column;gap:.45rem;flex:1}
-  .card h2{margin:0;font-size:1.08rem;line-height:1.3}
-  .autor{color:var(--muted);font-size:.92rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:1.1rem}
+  .grid.vista-lista{grid-template-columns:1fr}
+  .grid.vista-lista .card{flex-direction:row}
+  .grid.vista-lista .banda{width:.55rem;height:auto}
+  .grid.vista-lista .card-body{flex:1}
+  .card{background:var(--tarjeta);border:1px solid var(--borde);border-radius:1.1rem;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+  .card:hover,.card:focus-visible{transform:translateY(-3px);box-shadow:var(--sombra-hover)}
+  .banda{height:.5rem;flex:0 0 auto}
+  .card-body{padding:1.05rem 1.1rem;display:flex;flex-direction:column;gap:.5rem;flex:1}
+  .card h2{margin:0;font-size:1.15rem;line-height:1.3}
+  .autor{color:var(--muted);font-size:.92rem;margin:0}
   .resumen{margin:0;flex:1}
+  .fecha{color:var(--muted);font-size:.84rem;margin:0}
   .meta{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
   .categoria{display:inline-block;background:var(--verde-claro);color:var(--verde);border-radius:999px;padding:.15rem .6rem;font-size:.82rem;font-weight:700}
   .marca{display:inline-block;background:var(--tomate-claro);color:var(--tomate);border-radius:999px;padding:.15rem .6rem;font-size:.82rem;font-weight:700}
   .card-acciones{display:flex;gap:.5rem;margin-top:.5rem}
-  button{font:inherit;cursor:pointer;border-radius:.6rem;border:1px solid var(--verde);background:var(--verde);color:#fff;padding:.55rem .85rem}
-  button.secundario{background:#fff;color:var(--verde)}
-  button.peligro{background:#fff;color:var(--tomate);border-color:var(--tomate)}
   .card-acciones button{flex:1;padding:.45rem .5rem;font-size:.9rem}
   dialog{border:1px solid var(--borde);border-radius:1rem;max-width:680px;width:calc(100% - 2rem);padding:0}
   dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -46,43 +81,77 @@
   .detalle h2{margin-top:.4rem}
   .detalle h3{color:var(--verde);margin:1.1rem 0 .4rem}
   .detalle ul,.detalle ol{margin:.2rem 0;padding-left:1.3rem}
-  .detalle .acciones{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+  .detalle .acciones{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem;align-items:center}
   a{color:var(--tomate)}
-  form.add{background:#fff;border:1px solid var(--borde);border-radius:1rem;padding:1rem;margin-top:2rem}
+  form.add{background:#fff;border:1px solid var(--borde);border-radius:1rem;padding:1.2rem;margin-top:2.2rem;scroll-margin-top:180px}
+  form.add h2{margin-top:0}
   form.add .grid-form{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
   form.add label{display:block;font-weight:600;font-size:.92rem}
   form.add label span{display:block;margin-bottom:.25rem}
   .full{grid-column:1 / -1}
   footer{color:var(--muted);padding:1.5rem 0 2.5rem;font-size:.9rem}
   @media (max-width:640px){
-    header h1{font-size:1.6rem}
+    header.hero{padding:2rem 1rem 1.6rem}
+    header.hero h1{font-size:1.8rem}
     form.add .grid-form{grid-template-columns:1fr}
-    .controls{position:static}
+    nav.navegacion{position:sticky}
+    .grupo-vista{margin-left:0}
+    .grid.vista-lista .card{flex-direction:column}
+    .grid.vista-lista .banda{width:100%;height:.5rem}
   }
 </style>
 </head>
 <body>
-<header>
+<header class="hero">
   <div class="wrap">
-    <h1>Recetas guardadas</h1>
-    <p>El recetario de Jorge, a partir de sus reels guardados de comida en Instagram.</p>
+    <h1>Recetas <em>guardadas</em></h1>
+    <p class="sub">El recetario de Jorge, a partir de sus reels guardados de comida en Instagram. Busca, filtra y cocina una de cada vez.</p>
+    <ul class="stats" aria-label="Estadísticas del recetario">
+      <li><strong id="stat-total">94</strong> recetas</li>
+      <li><strong id="stat-categorias">9</strong> categorías</li>
+      <li><strong id="stat-favoritas">0</strong> favoritas</li>
+      <li><strong id="stat-cocinadas">0</strong> ya cocinadas</li>
+    </ul>
   </div>
 </header>
 
-<div class="controls">
+<nav class="navegacion" aria-label="Navegación del recetario">
   <div class="wrap">
-    <input type="search" id="buscador" placeholder="Buscar por título, ingrediente o autor…" aria-label="Buscador de recetas">
-    <select id="filtro-categoria" aria-label="Filtro por categoría">
-      <option value="">Todas las categorías</option>
-    </select>
-    <label class="fav-only"><input type="checkbox" id="solo-favoritas"> Solo favoritas</label>
-    <span id="contador" aria-live="polite"></span>
+    <div class="pestanas" role="group" aria-label="Vistas del recetario">
+      <button type="button" class="pestana" data-vista="todas" aria-pressed="true">Todas</button>
+      <button type="button" class="pestana" data-vista="favoritas" aria-pressed="false">★ Favoritas</button>
+      <button type="button" class="pestana" data-vista="cocinadas" aria-pressed="false">✓ Ya cocinadas</button>
+      <button type="button" class="pestana anadir" data-vista="anadir" aria-pressed="false">＋ Añadir receta</button>
+    </div>
+    <div class="fila-busqueda">
+      <input type="search" id="buscador" placeholder="Buscar por título, ingrediente o autor…" aria-label="Buscador de recetas">
+      <select id="orden" aria-label="Ordenar recetas">
+        <option value="relevancia">Orden: como las guardaste</option>
+        <option value="titulo">Orden: título A–Z</option>
+        <option value="autor">Orden: autor A–Z</option>
+        <option value="categoria">Orden: categoría</option>
+        <option value="fecha">Orden: fecha del reel (más reciente)</option>
+      </select>
+      <button type="button" class="btn-azar" id="azar" aria-label="Elegir una receta al azar entre las filtradas">🎲 ¿Qué cocino hoy?</button>
+      <div class="grupo-vista" role="group" aria-label="Cambiar vista">
+        <button type="button" class="secundario" id="vista-rejilla" aria-pressed="true" aria-label="Vista en rejilla">▦ Rejilla</button>
+        <button type="button" class="secundario" id="vista-lista" aria-pressed="false" aria-label="Vista en lista">☰ Lista</button>
+      </div>
+    </div>
+    <div class="pildoras" id="pildoras-categoria" role="group" aria-label="Filtrar por categoría"></div>
+    <div class="fila-busqueda">
+      <select id="filtro-categoria" aria-label="Filtro por categoría">
+        <option value="">Todas las categorías</option>
+      </select>
+      <label class="fav-only"><input type="checkbox" id="solo-favoritas"> Solo favoritas</label>
+      <span id="contador" aria-live="polite"></span>
+    </div>
   </div>
-</div>
+</nav>
 
 <main class="wrap">
   <p id="estado">Cargando recetas…</p>
-  <section class="grid" id="lista" aria-live="polite"></section>
+  <section class="grid" id="lista" aria-live="polite" aria-label="Lista de recetas"></section>
 
   <form class="add" id="form-manual">
     <h2>Añadir una receta manual</h2>
@@ -107,7 +176,7 @@
   </form>
 </main>
 
-<dialog id="detalle-dialog">
+<dialog id="detalle-dialog" aria-label="Detalle de la receta">
   <div class="detalle" id="detalle"></div>
 </dialog>
 
@@ -129,6 +198,7 @@ let recetas = []; // importadas desde recipes.json
 let manuales = JSON.parse(localStorage.getItem("recetas-manuales") || "[]");
 let favoritas = new Set(JSON.parse(localStorage.getItem("recetas-favoritas") || "[]"));
 let cocinadas = new Set(JSON.parse(localStorage.getItem("recetas-cocinadas") || "[]"));
+let vistaActual = "todas"; // todas | favoritas | cocinadas
 
 const $ = id => document.getElementById(id);
 const guardar = () => {
@@ -138,29 +208,87 @@ const guardar = () => {
 };
 const todas = () => [...recetas, ...manuales];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const fechaBonita = r => r.reelCreatedAt ? new Date(r.reelCreatedAt + "T00:00:00").toLocaleDateString("es-ES", {day:"numeric", month:"short", year:"numeric"}) : "";
 
-function render() {
+function setVista(vista) {
+  vistaActual = vista;
+  document.querySelectorAll(".pestana[data-vista]").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.dataset.vista === vista));
+  });
+  if (vista === "anadir") {
+    $("form-manual").scrollIntoView({behavior:"smooth"});
+    $("m-titulo").focus();
+    return;
+  }
+  $("solo-favoritas").checked = vista === "favoritas";
+  render();
+}
+document.querySelectorAll(".pestana[data-vista]").forEach(b => {
+  b.addEventListener("click", () => setVista(b.dataset.vista));
+});
+
+function renderPildoras() {
+  const conteos = {};
+  todas().forEach(r => { const c = r.category || "Otros"; conteos[c] = (conteos[c] || 0) + 1; });
+  const cats = Object.keys(conteos).sort((a, b) => conteos[b] - conteos[a]);
+  const catActual = $("filtro-categoria").value;
+  $("pildoras-categoria").innerHTML =
+    `<button type="button" class="pildora" data-categoria="" aria-pressed="${catActual === ""}">Todas <span class="n">(${todas().length})</span></button>` +
+    cats.map(c => `<button type="button" class="pildora" data-categoria="${esc(c)}" aria-pressed="${catActual === c}">${esc(c)} <span class="n">(${conteos[c]})</span></button>`).join("");
+  $("pildoras-categoria").querySelectorAll(".pildora").forEach(b => {
+    b.addEventListener("click", () => {
+      $("filtro-categoria").value = b.dataset.categoria;
+      render();
+    });
+  });
+}
+
+function ordenar(lista) {
+  const orden = $("orden").value;
+  const copia = [...lista];
+  if (orden === "titulo") copia.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "es"));
+  if (orden === "autor") copia.sort((a, b) => String(a.authorUsername || a.authorName || "").localeCompare(String(b.authorUsername || b.authorName || ""), "es"));
+  if (orden === "categoria") copia.sort((a, b) => String(a.category || "").localeCompare(String(b.category || ""), "es") || String(a.title || "").localeCompare(String(b.title || ""), "es"));
+  if (orden === "fecha") copia.sort((a, b) => String(b.reelCreatedAt || "").localeCompare(String(a.reelCreatedAt || "")));
+  return copia;
+}
+
+function filtradas() {
   const q = $("buscador").value.trim().toLowerCase();
   const cat = $("filtro-categoria").value;
   const soloFav = $("solo-favoritas").checked;
-  const filtradas = todas().filter(r => {
+  return ordenar(todas().filter(r => {
+    const id = r.mediaId || r.id;
     if (cat && r.category !== cat) return false;
-    if (soloFav && !favoritas.has(r.mediaId || r.id)) return false;
+    if (vistaActual === "favoritas" || soloFav) {
+      if (!favoritas.has(id)) return false;
+    }
+    if (vistaActual === "cocinadas" && !cocinadas.has(id)) return false;
     if (!q) return true;
     const texto = [r.title, r.authorName, r.authorUsername, r.summary, ...(r.ingredients || []), ...(r.tags || [])].join(" ").toLowerCase();
     return texto.includes(q);
-  });
-  $("contador").textContent = filtradas.length + " de " + todas().length + " recetas";
-  $("estado").textContent = filtradas.length ? "" : "No hay recetas con esos filtros.";
-  $("lista").innerHTML = filtradas.map(r => {
+  }));
+}
+
+function render() {
+  const lista = filtradas();
+  $("contador").textContent = lista.length + " de " + todas().length + " recetas";
+  $("estado").textContent = lista.length ? "" : "No hay recetas con esos filtros.";
+  $("stat-total").textContent = todas().length;
+  $("stat-categorias").textContent = new Set(todas().map(r => r.category).filter(Boolean)).size;
+  $("stat-favoritas").textContent = [...favoritas].length;
+  $("stat-cocinadas").textContent = [...cocinadas].length;
+  renderPildoras();
+  $("lista").innerHTML = lista.map(r => {
     const id = r.mediaId || r.id;
     const fav = favoritas.has(id), coc = cocinadas.has(id);
-    return `<article class="card" data-id="${esc(id)}" tabindex="0">
+    return `<article class="card" data-id="${esc(id)}" tabindex="0" role="button" aria-label="Ver detalle de ${esc(r.title)}">
       <div class="banda" style="background:${colorCategoria(r.category)}"></div>
       <div class="card-body">
         <h2>${esc(r.title)}</h2>
         <p class="autor">@${esc(r.authorUsername || "")}${r.authorName ? " · " + esc(r.authorName) : ""}</p>
         <p class="resumen">${esc(r.summary || "")}</p>
+        ${r.reelCreatedAt ? `<p class="fecha">Reel del ${esc(fechaBonita(r))}</p>` : ""}
         <div class="meta"><span class="categoria">${esc(r.category || "Otros")}</span>
         ${fav ? '<span class="marca">★ Favorita</span>' : ""}
         ${coc ? '<span class="marca">✓ Ya la cociné</span>' : ""}</div>
@@ -180,7 +308,7 @@ function abrirDetalle(id) {
   $("detalle").innerHTML = `
     <div class="banda" style="background:${colorCategoria(r.category)};height:.45rem;border-radius:.4rem"></div>
     <h2>${esc(r.title)}</h2>
-    <p class="autor">@${esc(r.authorUsername || "")}${r.authorName ? " · " + esc(r.authorName) : ""} · <span class="categoria">${esc(r.category || "Otros")}</span></p>
+    <p class="autor">@${esc(r.authorUsername || "")}${r.authorName ? " · " + esc(r.authorName) : ""} · <span class="categoria">${esc(r.category || "Otros")}</span>${r.reelCreatedAt ? " · " + esc(fechaBonita(r)) : ""}</p>
     <p>${esc(r.summary || "")}</p>
     <h3>Ingredientes</h3>
     <ul>${(r.ingredients || []).map(i => `<li>${esc(i)}</li>`).join("") || "<li>Sin ingredientes anotados.</li>"}</ul>
@@ -195,6 +323,7 @@ function abrirDetalle(id) {
   const dlg = $("detalle-dialog");
   if (!dlg.open) dlg.showModal();
   $("d-cerrar").onclick = () => dlg.close();
+  $("d-cerrar").focus();
   $("d-fav").onclick = () => { toggle(favoritas, id); render(); abrirDetalle(id); };
   $("d-coc").onclick = () => { toggle(cocinadas, id); render(); abrirDetalle(id); };
 }
@@ -214,9 +343,30 @@ $("lista").addEventListener("click", e => {
   }
 });
 $("lista").addEventListener("keydown", e => {
-  if (e.key === "Enter") { const card = e.target.closest(".card"); if (card) abrirDetalle(card.dataset.id); }
+  if (e.key === "Enter" || e.key === " ") {
+    const card = e.target.closest(".card");
+    if (card) { e.preventDefault(); abrirDetalle(card.dataset.id); }
+  }
 });
-["buscador", "filtro-categoria", "solo-favoritas"].forEach(id => $(id).addEventListener("input", render));
+["buscador", "filtro-categoria", "solo-favoritas", "orden"].forEach(id => $(id).addEventListener("input", render));
+
+$("azar").addEventListener("click", () => {
+  const lista = filtradas();
+  if (!lista.length) { $("estado").textContent = "No hay recetas con esos filtros para elegir una al azar."; return; }
+  const elegida = lista[Math.floor(Math.random() * lista.length)];
+  abrirDetalle(elegida.mediaId || elegida.id);
+});
+
+$("vista-rejilla").addEventListener("click", () => {
+  $("lista").classList.remove("vista-lista");
+  $("vista-rejilla").setAttribute("aria-pressed", "true");
+  $("vista-lista").setAttribute("aria-pressed", "false");
+});
+$("vista-lista").addEventListener("click", () => {
+  $("lista").classList.add("vista-lista");
+  $("vista-lista").setAttribute("aria-pressed", "true");
+  $("vista-rejilla").setAttribute("aria-pressed", "false");
+});
 
 $("form-manual").addEventListener("submit", e => {
   e.preventDefault();
@@ -238,6 +388,7 @@ $("form-manual").addEventListener("submit", e => {
   guardar();
   e.target.reset();
   $("form-aviso").textContent = "Receta manual guardada en este navegador.";
+  setVista("todas");
   render();
 });
 
