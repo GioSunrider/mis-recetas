@@ -40,8 +40,6 @@
   input[type="search"],select,textarea,input[type="text"],input[type="url"]{font:inherit;padding:.6rem .7rem;border:1px solid var(--borde);border-radius:.6rem;background:#fff;width:100%}
   #buscador{flex:1 1 240px;min-width:180px}
   #orden{flex:0 1 210px}
-  #filtro-categoria{flex:0 1 200px}
-  label.fav-only{display:flex;gap:.4rem;align-items:center;white-space:nowrap;font-size:.92rem}
   .btn-azar{border-color:var(--tomate);background:var(--tomate);color:#fff}
   .grupo-vista{display:flex;gap:.35rem;margin-left:auto}
   .grupo-vista button{padding:.55rem .7rem}
@@ -58,10 +56,14 @@
   main{padding:1.5rem 0 3rem}
   #estado{color:var(--muted);margin:.5rem 0 1rem}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:1.1rem}
-  .grid.vista-lista{grid-template-columns:1fr}
-  .grid.vista-lista .card{flex-direction:row}
-  .grid.vista-lista .banda{width:.55rem;height:auto}
-  .grid.vista-lista .card-body{flex:1}
+  .grid.vista-lista{grid-template-columns:1fr;gap:.7rem}
+  .grid.vista-lista .card{flex-direction:row;align-items:stretch}
+  .grid.vista-lista .banda{width:.55rem;height:auto;flex:0 0 auto}
+  .grid.vista-lista .card-body{flex:1;min-width:0;padding:.8rem 1rem;gap:.25rem}
+  .grid.vista-lista .resumen{display:none}
+  .grid.vista-lista .fecha{display:none}
+  .grid.vista-lista .card-acciones{margin-top:.35rem}
+  .grid.vista-lista .card h2{font-size:1.02rem}
   .card{background:var(--tarjeta);border:1px solid var(--borde);border-radius:1.1rem;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
   .card:hover,.card:focus-visible{transform:translateY(-3px);box-shadow:var(--sombra-hover)}
   .banda{height:.5rem;flex:0 0 auto}
@@ -96,8 +98,6 @@
     form.add .grid-form{grid-template-columns:1fr}
     nav.navegacion{position:sticky}
     .grupo-vista{margin-left:0}
-    .grid.vista-lista .card{flex-direction:column}
-    .grid.vista-lista .banda{width:100%;height:.5rem}
   }
 </style>
 </head>
@@ -140,10 +140,6 @@
     </div>
     <div class="pildoras" id="pildoras-categoria" role="group" aria-label="Filtrar por categoría"></div>
     <div class="fila-busqueda">
-      <select id="filtro-categoria" aria-label="Filtro por categoría">
-        <option value="">Todas las categorías</option>
-      </select>
-      <label class="fav-only"><input type="checkbox" id="solo-favoritas"> Solo favoritas</label>
       <span id="contador" aria-live="polite"></span>
     </div>
   </div>
@@ -199,6 +195,8 @@ let manuales = JSON.parse(localStorage.getItem("recetas-manuales") || "[]");
 let favoritas = new Set(JSON.parse(localStorage.getItem("recetas-favoritas") || "[]"));
 let cocinadas = new Set(JSON.parse(localStorage.getItem("recetas-cocinadas") || "[]"));
 let vistaActual = "todas"; // todas | favoritas | cocinadas
+let categoriaActual = ""; // "" = sin filtro de categoría; las píldoras son el único filtro de categoría
+let modoLista = localStorage.getItem("recetas-vista") === "lista";
 
 const $ = id => document.getElementById(id);
 const guardar = () => {
@@ -220,7 +218,6 @@ function setVista(vista) {
     $("m-titulo").focus();
     return;
   }
-  $("solo-favoritas").checked = vista === "favoritas";
   render();
 }
 document.querySelectorAll(".pestana[data-vista]").forEach(b => {
@@ -231,13 +228,12 @@ function renderPildoras() {
   const conteos = {};
   todas().forEach(r => { const c = r.category || "Otros"; conteos[c] = (conteos[c] || 0) + 1; });
   const cats = Object.keys(conteos).sort((a, b) => conteos[b] - conteos[a]);
-  const catActual = $("filtro-categoria").value;
   $("pildoras-categoria").innerHTML =
-    `<button type="button" class="pildora" data-categoria="" aria-pressed="${catActual === ""}">Todas <span class="n">(${todas().length})</span></button>` +
-    cats.map(c => `<button type="button" class="pildora" data-categoria="${esc(c)}" aria-pressed="${catActual === c}">${esc(c)} <span class="n">(${conteos[c]})</span></button>`).join("");
+    cats.map(c => `<button type="button" class="pildora" data-categoria="${esc(c)}" aria-pressed="${categoriaActual === c}">${esc(c)} <span class="n">(${conteos[c]})</span></button>`).join("");
   $("pildoras-categoria").querySelectorAll(".pildora").forEach(b => {
     b.addEventListener("click", () => {
-      $("filtro-categoria").value = b.dataset.categoria;
+      // Pulsar una píldora activa quita el filtro; no hay píldora "Todas" porque es redundante con la pestaña Todas.
+      categoriaActual = categoriaActual === b.dataset.categoria ? "" : b.dataset.categoria;
       render();
     });
   });
@@ -255,12 +251,11 @@ function ordenar(lista) {
 
 function filtradas() {
   const q = $("buscador").value.trim().toLowerCase();
-  const cat = $("filtro-categoria").value;
-  const soloFav = $("solo-favoritas").checked;
+  const cat = categoriaActual;
   return ordenar(todas().filter(r => {
     const id = r.mediaId || r.id;
     if (cat && r.category !== cat) return false;
-    if (vistaActual === "favoritas" || soloFav) {
+    if (vistaActual === "favoritas") {
       if (!favoritas.has(id)) return false;
     }
     if (vistaActual === "cocinadas" && !cocinadas.has(id)) return false;
@@ -270,8 +265,16 @@ function filtradas() {
   }));
 }
 
+function aplicarVista() {
+  $("lista").classList.toggle("vista-lista", modoLista);
+  $("vista-rejilla").setAttribute("aria-pressed", String(!modoLista));
+  $("vista-lista").setAttribute("aria-pressed", String(modoLista));
+  localStorage.setItem("recetas-vista", modoLista ? "lista" : "rejilla");
+}
+
 function render() {
   const lista = filtradas();
+  aplicarVista();
   $("contador").textContent = lista.length + " de " + todas().length + " recetas";
   $("estado").textContent = lista.length ? "" : "No hay recetas con esos filtros.";
   $("stat-total").textContent = todas().length;
@@ -348,7 +351,7 @@ $("lista").addEventListener("keydown", e => {
     if (card) { e.preventDefault(); abrirDetalle(card.dataset.id); }
   }
 });
-["buscador", "filtro-categoria", "solo-favoritas", "orden"].forEach(id => $(id).addEventListener("input", render));
+["buscador", "orden"].forEach(id => $(id).addEventListener("input", render));
 
 $("azar").addEventListener("click", () => {
   const lista = filtradas();
@@ -358,14 +361,12 @@ $("azar").addEventListener("click", () => {
 });
 
 $("vista-rejilla").addEventListener("click", () => {
-  $("lista").classList.remove("vista-lista");
-  $("vista-rejilla").setAttribute("aria-pressed", "true");
-  $("vista-lista").setAttribute("aria-pressed", "false");
+  modoLista = false;
+  aplicarVista();
 });
 $("vista-lista").addEventListener("click", () => {
-  $("lista").classList.add("vista-lista");
-  $("vista-lista").setAttribute("aria-pressed", "true");
-  $("vista-rejilla").setAttribute("aria-pressed", "false");
+  modoLista = true;
+  aplicarVista();
 });
 
 $("form-manual").addEventListener("submit", e => {
@@ -396,12 +397,6 @@ fetch("recipes.json")
   .then(r => { if (!r.ok) throw new Error("No se pudo cargar recipes.json"); return r.json(); })
   .then(data => {
     recetas = data;
-    const cats = [...new Set(recetas.map(r => r.category).filter(Boolean))].sort();
-    cats.forEach(c => {
-      const o = document.createElement("option");
-      o.value = c; o.textContent = c;
-      $("filtro-categoria").appendChild(o);
-    });
     render();
   })
   .catch(err => { $("estado").textContent = "No se pudieron cargar las recetas: " + err.message; });
