@@ -84,6 +84,11 @@
   .detalle h3{color:var(--verde);margin:1.1rem 0 .4rem}
   .detalle ul,.detalle ol{margin:.2rem 0;padding-left:1.3rem}
   .detalle .acciones{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem;align-items:center}
+  .grupo-dup{border:1px solid var(--borde);border-radius:.8rem;padding:.8rem;margin:.8rem 0}
+  .grupo-dup h3{margin:.2rem 0 .5rem;color:var(--verde)}
+  .grupo-dup ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem}
+  .grupo-dup li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between}
+  .grupo-dup li .info{min-width:0;flex:1}
   a{color:var(--tomate)}
   #anadir-dialog{border:1px solid var(--borde);border-radius:1rem;max-width:680px;width:calc(100% - 2rem);padding:0}
   #anadir-dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -136,6 +141,7 @@
         <option value="fecha">Orden: fecha del reel (más reciente)</option>
       </select>
       <button type="button" class="btn-azar" id="azar" aria-label="Elegir una receta al azar entre las filtradas">🎲 ¿Qué cocino hoy?</button>
+      <button type="button" class="secundario" id="btn-duplicadas" aria-label="Revisar recetas duplicadas">⧉ Duplicadas <span id="contador-duplicadas"></span></button>
       <div class="grupo-vista" role="group" aria-label="Cambiar vista">
         <button type="button" class="secundario" id="vista-rejilla" aria-pressed="true" aria-label="Vista en rejilla">▦ Rejilla</button>
         <button type="button" class="secundario" id="vista-lista" aria-pressed="false" aria-label="Vista en lista">☰ Lista</button>
@@ -155,6 +161,10 @@
 
 <dialog id="detalle-dialog" aria-label="Detalle de la receta">
   <div class="detalle" id="detalle"></div>
+</dialog>
+
+<dialog id="duplicadas-dialog" aria-label="Recetas duplicadas">
+  <div class="detalle" id="duplicadas-contenido"></div>
 </dialog>
 
 <dialog id="anadir-dialog" aria-label="Añadir una receta manual">
@@ -201,6 +211,7 @@ let recetas = []; // importadas desde recipes.json
 let manuales = JSON.parse(localStorage.getItem("recetas-manuales") || "[]");
 let favoritas = new Set(JSON.parse(localStorage.getItem("recetas-favoritas") || "[]"));
 let cocinadas = new Set(JSON.parse(localStorage.getItem("recetas-cocinadas") || "[]"));
+let eliminadas = new Set(JSON.parse(localStorage.getItem("recetas-eliminadas") || "[]"));
 let vistaActual = "todas"; // todas | favoritas | cocinadas
 let categoriaActual = ""; // "" = sin filtro de categoría; las píldoras son el único filtro de categoría
 let modoLista = localStorage.getItem("recetas-vista") === "lista";
@@ -210,8 +221,11 @@ const guardar = () => {
   localStorage.setItem("recetas-manuales", JSON.stringify(manuales));
   localStorage.setItem("recetas-favoritas", JSON.stringify([...favoritas]));
   localStorage.setItem("recetas-cocinadas", JSON.stringify([...cocinadas]));
+  localStorage.setItem("recetas-eliminadas", JSON.stringify([...eliminadas]));
 };
-const todas = () => [...recetas, ...manuales];
+// Las recetas importadas eliminadas no se borran de recipes.json (es un archivo compartido),
+// se ocultan solo en este navegador; las manuales sí se borran del todo.
+const todas = () => [...recetas, ...manuales].filter(r => !eliminadas.has(r.mediaId || r.id));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const fechaBonita = r => r.reelCreatedAt ? new Date(r.reelCreatedAt + "T00:00:00").toLocaleDateString("es-ES", {day:"numeric", month:"short", year:"numeric"}) : "";
 
@@ -293,6 +307,8 @@ function render() {
   $("stat-categorias").textContent = new Set(todas().map(r => r.category).filter(Boolean)).size;
   $("stat-favoritas").textContent = [...favoritas].length;
   $("stat-cocinadas").textContent = [...cocinadas].length;
+  const nDup = gruposDuplicados().reduce((n, g) => n + g.length - 1, 0);
+  $("contador-duplicadas").textContent = nDup ? `(${nDup})` : "";
   renderPildoras();
   $("lista").innerHTML = lista.map(r => {
     const id = r.mediaId || r.id;
@@ -310,6 +326,7 @@ function render() {
         <div class="card-acciones">
           <button type="button" class="secundario" data-accion="fav">${fav ? "Quitar favorita" : "★ Favorita"}</button>
           <button type="button" class="secundario" data-accion="coc">${coc ? "✓ Ya la cociné" : "Ya la cociné"}</button>
+          <button type="button" class="peligro" data-accion="del">Eliminar</button>
         </div>
       </div>
     </article>`;
@@ -333,6 +350,7 @@ function abrirDetalle(id) {
       <button type="button" id="d-fav">${fav ? "Quitar favorita" : "★ Favorita"}</button>
       <button type="button" class="secundario" id="d-coc">${coc ? "✓ Ya la cociné" : "Ya la cociné"}</button>
       ${r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">Ver el reel en Instagram ↗</a>` : ""}
+      <button type="button" class="peligro" id="d-del">Eliminar receta</button>
       <button type="button" class="secundario" id="d-cerrar">Cerrar</button>
     </div>`;
   const dlg = $("detalle-dialog");
@@ -341,8 +359,95 @@ function abrirDetalle(id) {
   $("d-cerrar").focus();
   $("d-fav").onclick = () => { toggle(favoritas, id); render(); abrirDetalle(id); };
   $("d-coc").onclick = () => { toggle(cocinadas, id); render(); abrirDetalle(id); };
+  $("d-del").onclick = () => { dlg.close(); eliminarReceta(id); };
 }
 const toggle = (set, id) => { set.has(id) ? set.delete(id) : set.add(id); guardar(); };
+
+function eliminarReceta(id) {
+  const r = [...recetas, ...manuales].find(x => (x.mediaId || x.id) === id);
+  if (!r) return false;
+  const esManual = String(id).startsWith("manual-");
+  if (!window.confirm(`¿Eliminar "${r.title}"?${esManual ? " Esta receta manual se borrará del todo." : " Se ocultará en este navegador (se puede restaurar después)."}`)) return false;
+  if (esManual) {
+    manuales = manuales.filter(x => x.id !== id);
+  } else {
+    eliminadas.add(id);
+  }
+  favoritas.delete(id);
+  cocinadas.delete(id);
+  guardar();
+  render();
+  return true;
+}
+
+// Duplicadas: dos recetas se solapan si comparten la mayor parte de las palabras
+// importantes del título (sin acentos, en singular y sin palabras de relleno),
+// o si son del mismo autor y empiezan por el mismo plato.
+const PALABRAS_RELLENO = new Set(["en","de","con","y","la","el","los","las","un","una","para","sin","freidora","aire","caseros","casero","casera","saludables","saludable","sanos","sano","sana","crujientes","crujiente","100"]);
+const tokensClave = titulo => String(titulo || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").split(" ").map(t => t.trim()).filter(Boolean).filter(t => !PALABRAS_RELLENO.has(t) && !/^\d+$/.test(t)).map(t => (t.length > 4 && t.endsWith("s") ? t.slice(0, -1) : t));
+const sonDuplicadas = (a, b) => {
+  const ta = tokensClave(a.title), tb = tokensClave(b.title);
+  if (!ta.length || !tb.length) return false;
+  const comunes = ta.filter(t => tb.includes(t)).length;
+  const jaccard = comunes / new Set([...ta, ...tb]).size;
+  // Títulos casi idénticos: al menos 2 palabras en común y mucho solapamiento.
+  if (comunes >= 2 && jaccard >= 0.75) return true;
+  // Mismo autor y un título contenido en el otro (p. ej. "Chicharrón" y "Chicharrón con papas").
+  const mismoAutor = (a.authorUsername || "") && a.authorUsername === b.authorUsername;
+  if (mismoAutor) {
+    const menor = ta.length <= tb.length ? ta : tb, mayor = ta.length <= tb.length ? tb : ta;
+    if (menor.every(t => mayor.includes(t))) return true;
+  }
+  return false;
+};
+function gruposDuplicados() {
+  const lista = todas();
+  const padre = new Map(lista.map(r => [r.mediaId || r.id, r.mediaId || r.id]));
+  const raiz = id => { while (padre.get(id) !== id) { padre.set(id, padre.get(padre.get(id))); id = padre.get(id); } return id; };
+  for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
+    if (sonDuplicadas(lista[i], lista[j])) {
+      const ri = raiz(lista[i].mediaId || lista[i].id), rj = raiz(lista[j].mediaId || lista[j].id);
+      if (ri !== rj) padre.set(ri, rj);
+    }
+  }
+  const grupos = {};
+  lista.forEach(r => { const k = raiz(r.mediaId || r.id); (grupos[k] = grupos[k] || []).push(r); });
+  return Object.values(grupos).filter(g => g.length > 1);
+}
+function abrirDuplicadas() {
+  const grupos = gruposDuplicados();
+  const dlg = $("duplicadas-dialog");
+  const totalDup = grupos.reduce((n, g) => n + g.length - 1, 0);
+  $("duplicadas-contenido").innerHTML = `
+    <h2>Recetas duplicadas</h2>
+    <p>${grupos.length ? `Hay ${grupos.length} grupo${grupos.length === 1 ? "" : "s"} con recetas que se solapan (${totalDup} de más). Elige cuáles conservar: la primera de cada grupo es la que se queda si usas la limpieza rápida.` : "No se han encontrado recetas duplicadas entre las visibles."}</p>
+    ${grupos.length ? `<p><button type="button" id="dup-limpiar">Eliminar todas las duplicadas (quedarme solo con la primera de cada grupo)</button></p>` : ""}
+    ${grupos.map((g, gi) => `
+      <section class="grupo-dup">
+        <h3>${esc(g[0].title)}</h3>
+        <ul>${g.map((r, i) => {
+          const id = r.mediaId || r.id;
+          return `<li><span class="info"><strong>${i === 0 ? "✓ Se queda: " : ""}</strong>${esc(r.title)}<br><span class="autor">@${esc(r.authorUsername || "")}${r.authorName ? " · " + esc(r.authorName) : ""}${r.reelCreatedAt ? " · " + esc(fechaBonita(r)) : ""}</span></span>
+          <button type="button" class="peligro" data-eliminar="${esc(id)}">Eliminar</button></li>`;
+        }).join("")}</ul>
+        <p><button type="button" class="secundario" data-limpiar-grupo="${gi}">Quedarme solo con la primera de este grupo</button></p>
+      </section>`).join("")}
+    ${eliminadas.size ? `<p>Eliminadas en este navegador: ${eliminadas.size}. <button type="button" class="secundario" id="dup-restaurar">Restaurar eliminadas</button></p><p class="autor">Restaurar solo recupera las importadas ocultas; las manuales borradas no se pueden recuperar.</p>` : ""}
+    <p><button type="button" class="secundario" id="dup-cerrar">Cerrar</button></p>`;
+  if (!dlg.open) dlg.showModal();
+  $("dup-cerrar").onclick = () => dlg.close();
+  const limpiar = gi => {
+    const g = grupos[gi];
+    g.slice(1).forEach(r => { const id = r.mediaId || r.id; if (String(id).startsWith("manual-")) { manuales = manuales.filter(x => x.id !== id); } else { eliminadas.add(id); } favoritas.delete(id); cocinadas.delete(id); });
+    guardar(); render(); abrirDuplicadas();
+  };
+  $("duplicadas-contenido").querySelectorAll("[data-limpiar-grupo]").forEach(b => b.addEventListener("click", () => limpiar(Number(b.dataset.limpiarGrupo))));
+  const limpiarTodo = $("dup-limpiar");
+  if (limpiarTodo) limpiarTodo.addEventListener("click", () => { if (window.confirm(`¿Eliminar ${totalDup} receta${totalDup === 1 ? "" : "s"} duplicada${totalDup === 1 ? "" : "s"} y quedarte solo con la primera de cada grupo?`)) { grupos.forEach(g => g.slice(1).forEach(r => { const id = r.mediaId || r.id; if (String(id).startsWith("manual-")) { manuales = manuales.filter(x => x.id !== id); } else { eliminadas.add(id); } favoritas.delete(id); cocinadas.delete(id); })); guardar(); render(); abrirDuplicadas(); } });
+  $("duplicadas-contenido").querySelectorAll("[data-eliminar]").forEach(b => b.addEventListener("click", () => { if (eliminarReceta(b.dataset.eliminar)) abrirDuplicadas(); }));
+  const restaurar = $("dup-restaurar");
+  if (restaurar) restaurar.addEventListener("click", () => { eliminadas.clear(); guardar(); render(); abrirDuplicadas(); });
+}
 
 $("lista").addEventListener("click", e => {
   const card = e.target.closest(".card");
@@ -352,6 +457,7 @@ $("lista").addEventListener("click", e => {
   if (btn) {
     if (btn.dataset.accion === "fav") toggle(favoritas, id);
     if (btn.dataset.accion === "coc") toggle(cocinadas, id);
+    if (btn.dataset.accion === "del") { eliminarReceta(id); return; }
     render();
   } else {
     abrirDetalle(id);
@@ -364,6 +470,8 @@ $("lista").addEventListener("keydown", e => {
   }
 });
 ["buscador", "orden"].forEach(id => $(id).addEventListener("input", render));
+
+$("btn-duplicadas").addEventListener("click", abrirDuplicadas);
 
 $("azar").addEventListener("click", () => {
   const lista = filtradas();
