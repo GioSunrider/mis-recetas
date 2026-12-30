@@ -75,8 +75,20 @@
   .meta{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
   .categoria{display:inline-block;background:var(--verde-claro);color:var(--verde);border-radius:999px;padding:.15rem .6rem;font-size:.82rem;font-weight:700}
   .marca{display:inline-block;background:var(--tomate-claro);color:var(--tomate);border-radius:999px;padding:.15rem .6rem;font-size:.82rem;font-weight:700}
-  .card-acciones{display:flex;gap:.5rem;margin-top:.5rem}
-  .card-acciones button{flex:1;padding:.45rem .5rem;font-size:.9rem}
+  .card-acciones{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem}
+  .card-acciones button{padding:.45rem .5rem;font-size:.9rem}
+  .compra-receta{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;border:1px solid var(--borde);border-radius:.8rem;padding:.7rem .8rem;margin:.6rem 0}
+  .compra-receta .info{min-width:0;flex:1}
+  .compra-controles{display:flex;gap:.35rem;align-items:center}
+  .compra-controles button{padding:.35rem .65rem}
+  .compra-multiplicador{font-weight:700;min-width:3.2rem;text-align:center}
+  .compra-lista{list-style:none;margin:.4rem 0;padding:0;display:flex;flex-direction:column;gap:.35rem}
+  .compra-lista label{display:flex;gap:.6rem;align-items:flex-start;cursor:pointer;padding:.35rem .4rem;border-radius:.5rem}
+  .compra-lista label:hover{background:var(--crema)}
+  .compra-lista input[type="checkbox"]{width:1.15rem;height:1.15rem;margin-top:.15rem;flex:0 0 auto}
+  .compra-lista li.tachado span{text-decoration:line-through;color:var(--muted)}
+  .compra-acciones{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem;align-items:center}
+  #compra-aviso{color:var(--verde);font-weight:700}
   dialog{border:1px solid var(--borde);border-radius:1rem;max-width:680px;width:calc(100% - 2rem);padding:0}
   dialog::backdrop{background:rgba(0,0,0,.45)}
   .detalle{padding:1.25rem}
@@ -115,7 +127,7 @@
     <h1>Recetas <em>guardadas</em></h1>
     <p class="sub">El recetario de Jorge, a partir de sus reels guardados de comida en Instagram. Busca, filtra y cocina una de cada vez.</p>
     <ul class="stats" aria-label="Estadísticas del recetario">
-      <li><strong id="stat-total">94</strong> recetas</li>
+      <li><strong id="stat-total">105</strong> recetas</li>
       <li><strong id="stat-categorias">9</strong> categorías</li>
       <li><strong id="stat-favoritas">0</strong> favoritas</li>
       <li><strong id="stat-cocinadas">0</strong> ya cocinadas</li>
@@ -142,6 +154,7 @@
       </select>
       <button type="button" class="btn-azar" id="azar" aria-label="Elegir una receta al azar entre las filtradas">🎲 ¿Qué cocino hoy?</button>
       <button type="button" class="secundario" id="btn-duplicadas" aria-label="Revisar recetas duplicadas">⧉ Duplicadas <span id="contador-duplicadas"></span></button>
+      <button type="button" class="secundario" id="btn-compra" aria-label="Ver la lista de la compra">🛒 Lista de la compra <span id="contador-compra"></span></button>
       <div class="grupo-vista" role="group" aria-label="Cambiar vista">
         <button type="button" class="secundario" id="vista-rejilla" aria-pressed="true" aria-label="Vista en rejilla">▦ Rejilla</button>
         <button type="button" class="secundario" id="vista-lista" aria-pressed="false" aria-label="Vista en lista">☰ Lista</button>
@@ -165,6 +178,10 @@
 
 <dialog id="duplicadas-dialog" aria-label="Recetas duplicadas">
   <div class="detalle" id="duplicadas-contenido"></div>
+</dialog>
+
+<dialog id="compra-dialog" aria-label="Lista de la compra">
+  <div class="detalle" id="compra-contenido"></div>
 </dialog>
 
 <dialog id="anadir-dialog" aria-label="Añadir una receta manual">
@@ -195,7 +212,7 @@
 
 <footer>
   <div class="wrap">
-    <p>94 recetas importadas de la colección «Comida» de Instagram. Las tarjetas no llevan foto: Instagram no expone miniaturas de los reels guardados. Los favoritos, las marcas de «Ya la cociné» y las recetas manuales se guardan solo en tu navegador.</p>
+    <p>105 recetas importadas de la colección «Comida» de Instagram. Las tarjetas no llevan foto: Instagram no expone miniaturas de los reels guardados. Los favoritos, las marcas de «Ya la cociné», las recetas manuales y la lista de la compra se guardan solo en tu navegador.</p>
   </div>
 </footer>
 
@@ -212,6 +229,11 @@ let manuales = JSON.parse(localStorage.getItem("recetas-manuales") || "[]");
 let favoritas = new Set(JSON.parse(localStorage.getItem("recetas-favoritas") || "[]"));
 let cocinadas = new Set(JSON.parse(localStorage.getItem("recetas-cocinadas") || "[]"));
 let eliminadas = new Set(JSON.parse(localStorage.getItem("recetas-eliminadas") || "[]"));
+let listaCompra = {};
+try {
+  const guardadaCompra = JSON.parse(localStorage.getItem("recetas-lista-compra") || "{}");
+  if (guardadaCompra && typeof guardadaCompra === "object" && !Array.isArray(guardadaCompra)) listaCompra = guardadaCompra;
+} catch (e) { listaCompra = {}; }
 let vistaActual = "todas"; // todas | favoritas | cocinadas
 let categoriaActual = ""; // "" = sin filtro de categoría; las píldoras son el único filtro de categoría
 let modoLista = localStorage.getItem("recetas-vista") === "lista";
@@ -222,6 +244,7 @@ const guardar = () => {
   localStorage.setItem("recetas-favoritas", JSON.stringify([...favoritas]));
   localStorage.setItem("recetas-cocinadas", JSON.stringify([...cocinadas]));
   localStorage.setItem("recetas-eliminadas", JSON.stringify([...eliminadas]));
+  localStorage.setItem("recetas-lista-compra", JSON.stringify(listaCompra));
 };
 // Las recetas importadas eliminadas no se borran de recipes.json (es un archivo compartido),
 // se ocultan solo en este navegador; las manuales sí se borran del todo.
@@ -309,10 +332,11 @@ function render() {
   $("stat-cocinadas").textContent = [...cocinadas].length;
   const nDup = gruposDuplicados().reduce((n, g) => n + g.length - 1, 0);
   $("contador-duplicadas").textContent = nDup ? `(${nDup})` : "";
+  actualizarContadorCompra();
   renderPildoras();
   $("lista").innerHTML = lista.map(r => {
     const id = r.mediaId || r.id;
-    const fav = favoritas.has(id), coc = cocinadas.has(id);
+    const fav = favoritas.has(id), coc = cocinadas.has(id), enLista = Object.prototype.hasOwnProperty.call(listaCompra, id);
     return `<article class="card" data-id="${esc(id)}" tabindex="0" role="button" aria-label="Ver detalle de ${esc(r.title)}">
       <div class="banda" style="background:${colorCategoria(r.category)}"></div>
       <div class="card-body">
@@ -326,6 +350,7 @@ function render() {
         <div class="card-acciones">
           <button type="button" class="secundario" data-accion="fav">${fav ? "Quitar favorita" : "★ Favorita"}</button>
           <button type="button" class="secundario" data-accion="coc">${coc ? "✓ Ya la cociné" : "Ya la cociné"}</button>
+          <button type="button" class="secundario" data-accion="compra" aria-pressed="${enLista}">${enLista ? "✓ En la lista" : "🛒 A la lista"}</button>
           <button type="button" class="peligro" data-accion="del">Eliminar</button>
         </div>
       </div>
@@ -336,7 +361,7 @@ function render() {
 function abrirDetalle(id) {
   const r = todas().find(x => (x.mediaId || x.id) === id);
   if (!r) return;
-  const fav = favoritas.has(id), coc = cocinadas.has(id);
+  const fav = favoritas.has(id), coc = cocinadas.has(id), enLista = Object.prototype.hasOwnProperty.call(listaCompra, id);
   $("detalle").innerHTML = `
     <div class="banda" style="background:${colorCategoria(r.category)};height:.45rem;border-radius:.4rem"></div>
     <h2>${esc(r.title)}</h2>
@@ -349,6 +374,7 @@ function abrirDetalle(id) {
     <div class="acciones">
       <button type="button" id="d-fav">${fav ? "Quitar favorita" : "★ Favorita"}</button>
       <button type="button" class="secundario" id="d-coc">${coc ? "✓ Ya la cociné" : "Ya la cociné"}</button>
+      <button type="button" class="secundario" id="d-compra" aria-pressed="${enLista}">${enLista ? "✓ En la lista" : "🛒 A la lista"}</button>
       ${r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">Ver el reel en Instagram ↗</a>` : ""}
       <button type="button" class="peligro" id="d-del">Eliminar receta</button>
       <button type="button" class="secundario" id="d-cerrar">Cerrar</button>
@@ -359,9 +385,273 @@ function abrirDetalle(id) {
   $("d-cerrar").focus();
   $("d-fav").onclick = () => { toggle(favoritas, id); render(); abrirDetalle(id); };
   $("d-coc").onclick = () => { toggle(cocinadas, id); render(); abrirDetalle(id); };
+  $("d-compra").onclick = () => { alternarCompra(id); abrirDetalle(id); };
   $("d-del").onclick = () => { dlg.close(); eliminarReceta(id); };
 }
 const toggle = (set, id) => { set.has(id) ? set.delete(id) : set.add(id); guardar(); };
+
+// Lista de la compra: selección de recetas con multiplicador por receta.
+// ×1 es la receta tal como está escrita (casi ninguna indica raciones).
+function parsearIngrediente(texto) {
+  const limpio = String(texto ?? "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().replace(/[.;]+$/, "");
+  if (!limpio) return {cantidad: null, cantidadMax: null, unidad: "", nombre: ""};
+  const fracciones = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1/3, "⅔": 2/3, "⅛": 0.125};
+  const valorNumero = token => {
+    const t = token.trim();
+    const mixta = t.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+    if (mixta) return Number(mixta[1]) + Number(mixta[2]) / Number(mixta[3]);
+    const mixtaUnicode = t.match(/^(\d+)([½¼¾⅓⅔⅛])$/);
+    if (mixtaUnicode) return Number(mixtaUnicode[1]) + fracciones[mixtaUnicode[2]];
+    const fraccion = t.match(/^(\d+)\/(\d+)$/);
+    if (fraccion) return Number(fraccion[1]) / Number(fraccion[2]);
+    if (fracciones[t] !== undefined) return fracciones[t];
+    if (/^\d+\.\d{3}$/.test(t)) return Number(t.replace(".", "")); // 2.300 = dos mil trescientos
+    return Number(t.replace(",", "."));
+  };
+  const patronNumero = String.raw`(?:\d+\.\d{3}(?=\s|$|[a-záéíóúñ])|\d+\s+\d+\/\d+|\d+\/\d+|\d+[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+(?:[.,]\d+)?)`;
+  const unidades = {
+    "g": "g", "gr": "g", "gramo": "g", "gramos": "g",
+    "kg": "kg", "kilo": "kg", "kilos": "kg", "kilogramo": "kg", "kilogramos": "kg",
+    "mg": "mg", "ml": "ml", "cc": "ml", "mililitro": "ml", "mililitros": "ml",
+    "cl": "cl", "centilitro": "cl", "centilitros": "cl",
+    "l": "l", "litro": "l", "litros": "l",
+    "cucharada": "cucharada", "cucharadas": "cucharada",
+    "cucharadita": "cucharadita", "cucharaditas": "cucharadita",
+    "vaso": "vaso", "vasos": "vaso", "taza": "taza", "tazas": "taza",
+    "diente": "diente", "dientes": "diente", "loncha": "loncha", "lonchas": "loncha",
+    "lata": "lata", "latas": "lata", "paquete": "paquete", "paquetes": "paquete",
+    "sobre": "sobre", "sobres": "sobre", "pizca": "pizca", "pizcas": "pizca",
+    "unidad": "unidad", "unidades": "unidad", "hebra": "hebra", "hebras": "hebra",
+    "manojo": "manojo", "manojos": "manojo", "tarrina": "tarrina", "tarrinas": "tarrina",
+    "bote": "bote", "botes": "bote", "botella": "botella", "botellas": "botella",
+    "pieza": "pieza", "piezas": "pieza", "rodaja": "rodaja", "rodajas": "rodaja",
+    "rama": "rama", "ramas": "rama", "hoja": "hoja", "hojas": "hoja",
+    "chorro": "chorro", "chorros": "chorro", "punado": "puñado", "punados": "puñado",
+    "cabeza": "cabeza", "cabezas": "cabeza", "filete": "filete", "filetes": "filete"
+  };
+  const sinAcentos = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let cantidad = null, cantidadMax = null, resto = limpio;
+  const coincidencia = limpio.match(new RegExp("^(" + patronNumero + ")(?:\\s*[-–—]\\s*(" + patronNumero + "))?\\s*(.*)$", "i"));
+  if (coincidencia) {
+    cantidad = valorNumero(coincidencia[1]);
+    cantidadMax = coincidencia[2] ? valorNumero(coincidencia[2]) : null;
+    resto = coincidencia[3].trim();
+  } else {
+    const enLetra = limpio.match(/^(medio|media|un|una|uno)\s+(.+)$/i);
+    if (enLetra) {
+      const siguiente = sinAcentos(enLetra[2].trim().split(/\s+/)[0].toLowerCase());
+      if (unidades[siguiente]) {
+        cantidad = /^(medio|media)$/i.test(enLetra[1]) ? 0.5 : 1;
+        resto = enLetra[2].trim();
+      }
+    }
+  }
+  if (cantidad === null) return {cantidad: null, cantidadMax: null, unidad: "", nombre: limpio};
+  let unidad = "";
+  const primeraPalabra = resto.match(/^([a-záéíóúñ]+)\b\.?\s*(.*)$/i);
+  if (primeraPalabra && unidades[sinAcentos(primeraPalabra[1].toLowerCase())]) {
+    unidad = unidades[sinAcentos(primeraPalabra[1].toLowerCase())];
+    resto = primeraPalabra[2].trim();
+    resto = resto.replace(/^(colmadas?|rasas?|soperas?|generosas?|llenas?|grandes?)\b\s*/i, "");
+  }
+  const nombre = resto.replace(/^(de|del)\s+/i, "").trim();
+  return {cantidad, cantidadMax, unidad, nombre};
+}
+
+function listaCompraCombinada(seleccion, recetasPorId) {
+  const sinAcentos = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const claveNombre = nombre => sinAcentos(nombre).toLowerCase()
+    .replace(/\s+(al gusto|para decorar|para freir|para servir|opcional|opcionales)$/, "")
+    .split(/\s+/).filter(Boolean)
+    .map(p => (p.length > 3 && p.endsWith("s") ? p.slice(0, -1) : p)).join(" ");
+  const formatear = n => {
+    const redondeado = Math.round(n * 100) / 100;
+    return Number.isInteger(redondeado) ? String(redondeado) : redondeado.toFixed(2).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
+  };
+  const capitalizar = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  const ajustarNumero = (nombre, cantidad) => {
+    const partes = nombre.split(/\s+/);
+    if (!partes.length) return nombre;
+    let primera = partes[0];
+    if (cantidad === 1) {
+      const singular = p => (/es$/i.test(p) && p.length > 4 && !/[aeiouáéíóú]s$/i.test(p)) ? p.slice(0, -2)
+        : (/s$/i.test(p) && p.length > 3 && !/[íú]s$/i.test(p)) ? p.slice(0, -1) : p;
+      return partes.map(singular).join(" ");
+    } else if (!/s$/i.test(primera)) {
+      primera += /[aeiouáéíóú]$/i.test(primera) ? "s" : "es";
+    }
+    partes[0] = primera;
+    return partes.join(" ");
+  };
+  const familias = {g: ["masa", 1, "g"], kg: ["masa", 1000, "g"], mg: ["masa", 0.001, "g"],
+    ml: ["volumen", 1, "ml"], cl: ["volumen", 10, "ml"], l: ["volumen", 1000, "ml"]};
+  const unidadesContables = new Set(["cucharada", "cucharadita", "vaso", "taza", "diente", "loncha", "lata",
+    "paquete", "sobre", "pizca", "unidad", "hebra", "manojo", "tarrina", "bote", "botella", "pieza",
+    "rodaja", "rama", "hoja", "chorro", "puñado", "cabeza", "filete"]);
+  const entradas = new Map();
+  Object.entries(seleccion || {}).forEach(([id, multiplicador]) => {
+    const receta = recetasPorId instanceof Map ? recetasPorId.get(id) : (recetasPorId || {})[id];
+    if (!receta) return;
+    const mult = Number(multiplicador) > 0 ? Number(multiplicador) : 1;
+    (receta.ingredients || []).forEach(textoIngrediente => {
+      const p = parsearIngrediente(textoIngrediente);
+      if (!p.nombre) return;
+      const clave = claveNombre(p.nombre);
+      if (p.cantidad === null) {
+        const claveEntrada = "sin|" + clave;
+        if (!entradas.has(claveEntrada)) entradas.set(claveEntrada, {tipo: "sin", nombre: p.nombre, clave, recetas: new Set()});
+        entradas.get(claveEntrada).recetas.add(id);
+        return;
+      }
+      const familia = familias[p.unidad] || [p.unidad || "cuenta", 1, p.unidad];
+      const esRango = p.cantidadMax !== null;
+      const claveEntrada = (esRango ? "rango|" : "cantidad|") + clave + "|" + familia[0];
+      if (!entradas.has(claveEntrada)) {
+        entradas.set(claveEntrada, {tipo: esRango ? "rango" : "cantidad", nombre: p.nombre, clave,
+          cantidad: 0, cantidadMax: esRango ? 0 : null, unidad: familia[2], recetas: new Set()});
+      }
+      const entrada = entradas.get(claveEntrada);
+      entrada.cantidad += p.cantidad * mult * familia[1];
+      if (esRango) entrada.cantidadMax += p.cantidadMax * mult * familia[1];
+      entrada.recetas.add(id);
+    });
+  });
+  const lineas = [...entradas.values()].map(entrada => {
+    const nRecetas = entrada.recetas.size;
+    if (entrada.tipo === "sin") {
+      return {nombre: entrada.nombre, clave: entrada.clave, cantidad: null, cantidadMax: null, unidad: "",
+        recetas: nRecetas, texto: capitalizar(entrada.nombre) + (nRecetas > 1 ? ` (en ${nRecetas} recetas)` : "")};
+    }
+    let cantidad = entrada.cantidad, cantidadMax = entrada.cantidadMax, unidad = entrada.unidad;
+    const referencia = cantidadMax !== null ? cantidadMax : cantidad;
+    if (unidad === "g" && referencia >= 1000) { cantidad /= 1000; if (cantidadMax !== null) cantidadMax /= 1000; unidad = "kg"; }
+    if (unidad === "ml" && referencia >= 1000) { cantidad /= 1000; if (cantidadMax !== null) cantidadMax /= 1000; unidad = "l"; }
+    let unidadTexto = unidad;
+    if (unidadesContables.has(unidad) && referencia !== 1) unidadTexto = unidad + (unidad === "unidad" ? "es" : "s");
+    const nombreTexto = unidad ? entrada.nombre : ajustarNumero(entrada.nombre, referencia);
+    const cantidadTexto = formatear(cantidad) + (cantidadMax !== null ? "-" + formatear(cantidadMax) : "");
+    const texto = cantidadTexto + (unidadTexto ? " " + unidadTexto + " de " : " ") + nombreTexto;
+    return {nombre: entrada.nombre, clave: entrada.clave, cantidad, cantidadMax, unidad, recetas: nRecetas, texto};
+  });
+  lineas.sort((a, b) => a.clave.localeCompare(b.clave, "es") || a.unidad.localeCompare(b.unidad, "es"));
+  return lineas;
+}
+
+function actualizarContadorCompra() {
+  const n = Object.keys(listaCompra).length;
+  $("contador-compra").textContent = n ? `(${n})` : "";
+}
+function alternarCompra(id) {
+  if (Object.prototype.hasOwnProperty.call(listaCompra, id)) delete listaCompra[id];
+  else listaCompra[id] = 1;
+  guardar();
+  render();
+}
+function abrirCompra(enfocarSelector) {
+  const dlg = $("compra-dialog");
+  const porId = {};
+  todas().forEach(r => { porId[r.mediaId || r.id] = r; });
+  const ids = Object.keys(listaCompra).filter(id => porId[id]);
+  const lineas = listaCompraCombinada(listaCompra, porId);
+  const formatoMult = m => "×" + String(Math.round(m * 10) / 10);
+  $("compra-contenido").innerHTML = `
+    <h2>🛒 Lista de la compra</h2>
+    ${ids.length ? `
+    <p>Estas son las recetas elegidas. <strong>×1 es la receta tal como está escrita</strong>; sube o baja la cantidad según cuánto quieras hacer de cada una y la lista se ajusta sola.</p>
+    ${ids.map(id => {
+      const r = porId[id];
+      return `<div class="compra-receta">
+        <span class="info"><strong>${esc(r.title)}</strong><br><span class="autor">@${esc(r.authorUsername || "")}${r.authorName ? " · " + esc(r.authorName) : ""}</span></span>
+        <span class="compra-controles">
+          <button type="button" class="secundario" data-compra-accion="menos" data-id="${esc(id)}" aria-label="Hacer menos cantidad de ${esc(r.title)}">−</button>
+          <span class="compra-multiplicador" aria-label="Cantidad: ${esc(formatoMult(listaCompra[id]))}">${esc(formatoMult(listaCompra[id]))}</span>
+          <button type="button" class="secundario" data-compra-accion="mas" data-id="${esc(id)}" aria-label="Hacer más cantidad de ${esc(r.title)}">+</button>
+          <button type="button" class="peligro" data-compra-accion="quitar" data-id="${esc(id)}">Quitar</button>
+        </span>
+      </div>`;
+    }).join("")}
+    <h3>Para comprar</h3>
+    <ul class="compra-lista">
+      ${lineas.map(l => `<li><label><input type="checkbox"><span>${esc(l.texto)}</span></label></li>`).join("")}
+    </ul>
+    <div class="compra-acciones">
+      <button type="button" id="compra-copiar">Copiar lista</button>
+      <button type="button" class="secundario" id="compra-descargar">Descargar .txt</button>
+      <button type="button" class="peligro" id="compra-vaciar">Vaciar lista</button>
+      <button type="button" class="secundario" id="compra-cerrar">Cerrar</button>
+      <span id="compra-aviso" role="status"></span>
+    </div>` : `
+    <p>Todavía no has elegido ninguna receta. Pulsa el botón <strong>🛒 A la lista</strong> en cada tarjeta (o dentro del detalle de una receta) y aquí tendrás la lista de la compra combinada, ajustada a cuántas recetas quieras hacer.</p>
+    <div class="compra-acciones">
+      <button type="button" class="secundario" id="compra-cerrar">Cerrar</button>
+    </div>`}`;
+  if (!dlg.open) dlg.showModal();
+  $("compra-cerrar").onclick = () => dlg.close();
+  const textoLista = () => "Lista de la compra\n" + lineas.map(l => "- " + l.texto).join("\n");
+  const copiar = $("compra-copiar");
+  if (copiar) copiar.onclick = async () => {
+    const aviso = $("compra-aviso");
+    try {
+      await navigator.clipboard.writeText(textoLista());
+      aviso.textContent = "¡Copiada!";
+    } catch (e) {
+      const area = document.createElement("textarea");
+      area.value = textoLista();
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+      area.remove();
+      aviso.textContent = ok ? "¡Copiada!" : "No se pudo copiar; usa Descargar .txt.";
+    }
+    setTimeout(() => { if (aviso.isConnected) aviso.textContent = ""; }, 2500);
+  };
+  const descargar = $("compra-descargar");
+  if (descargar) descargar.onclick = () => {
+    const blob = new Blob([textoLista() + "\n"], {type: "text/plain;charset=utf-8"});
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(blob);
+    enlace.download = "lista-de-la-compra.txt";
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+  };
+  const vaciar = $("compra-vaciar");
+  if (vaciar) vaciar.onclick = () => {
+    if (!window.confirm("¿Vaciar la lista de la compra? Se quitarán todas las recetas elegidas.")) return;
+    listaCompra = {};
+    guardar();
+    render();
+    abrirCompra("#compra-cerrar");
+  };
+  if (enfocarSelector) {
+    const objetivo = $("compra-contenido").querySelector(enfocarSelector);
+    if (objetivo) objetivo.focus();
+  }
+}
+$("compra-contenido").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-compra-accion]");
+  if (btn) {
+    const id = btn.dataset.id;
+    if (btn.dataset.compraAccion === "quitar") {
+      delete listaCompra[id];
+      guardar();
+      render();
+      abrirCompra("#compra-cerrar");
+      return;
+    }
+    const paso = btn.dataset.compraAccion === "mas" ? 0.5 : -0.5;
+    const nuevo = Math.min(10, Math.max(0.5, Math.round(((listaCompra[id] || 1) + paso) * 10) / 10));
+    listaCompra[id] = nuevo;
+    guardar();
+    render();
+    abrirCompra(`button[data-compra-accion="${btn.dataset.compraAccion}"][data-id="${CSS.escape(id)}"]`);
+    return;
+  }
+  const casilla = e.target.closest('input[type="checkbox"]');
+  if (casilla) casilla.closest("li").classList.toggle("tachado", casilla.checked);
+});
 
 function eliminarReceta(id) {
   const r = [...recetas, ...manuales].find(x => (x.mediaId || x.id) === id);
@@ -375,6 +665,7 @@ function eliminarReceta(id) {
   }
   favoritas.delete(id);
   cocinadas.delete(id);
+  delete listaCompra[id];
   guardar();
   render();
   return true;
@@ -438,12 +729,12 @@ function abrirDuplicadas() {
   $("dup-cerrar").onclick = () => dlg.close();
   const limpiar = gi => {
     const g = grupos[gi];
-    g.slice(1).forEach(r => { const id = r.mediaId || r.id; if (String(id).startsWith("manual-")) { manuales = manuales.filter(x => x.id !== id); } else { eliminadas.add(id); } favoritas.delete(id); cocinadas.delete(id); });
+    g.slice(1).forEach(r => { const id = r.mediaId || r.id; if (String(id).startsWith("manual-")) { manuales = manuales.filter(x => x.id !== id); } else { eliminadas.add(id); } favoritas.delete(id); cocinadas.delete(id); delete listaCompra[id]; });
     guardar(); render(); abrirDuplicadas();
   };
   $("duplicadas-contenido").querySelectorAll("[data-limpiar-grupo]").forEach(b => b.addEventListener("click", () => limpiar(Number(b.dataset.limpiarGrupo))));
   const limpiarTodo = $("dup-limpiar");
-  if (limpiarTodo) limpiarTodo.addEventListener("click", () => { if (window.confirm(`¿Eliminar ${totalDup} receta${totalDup === 1 ? "" : "s"} duplicada${totalDup === 1 ? "" : "s"} y quedarte solo con la primera de cada grupo?`)) { grupos.forEach(g => g.slice(1).forEach(r => { const id = r.mediaId || r.id; if (String(id).startsWith("manual-")) { manuales = manuales.filter(x => x.id !== id); } else { eliminadas.add(id); } favoritas.delete(id); cocinadas.delete(id); })); guardar(); render(); abrirDuplicadas(); } });
+  if (limpiarTodo) limpiarTodo.addEventListener("click", () => { if (window.confirm(`¿Eliminar ${totalDup} receta${totalDup === 1 ? "" : "s"} duplicada${totalDup === 1 ? "" : "s"} y quedarte solo con la primera de cada grupo?`)) { grupos.forEach(g => g.slice(1).forEach(r => { const id = r.mediaId || r.id; if (String(id).startsWith("manual-")) { manuales = manuales.filter(x => x.id !== id); } else { eliminadas.add(id); } favoritas.delete(id); cocinadas.delete(id); delete listaCompra[id]; })); guardar(); render(); abrirDuplicadas(); } });
   $("duplicadas-contenido").querySelectorAll("[data-eliminar]").forEach(b => b.addEventListener("click", () => { if (eliminarReceta(b.dataset.eliminar)) abrirDuplicadas(); }));
   const restaurar = $("dup-restaurar");
   if (restaurar) restaurar.addEventListener("click", () => { eliminadas.clear(); guardar(); render(); abrirDuplicadas(); });
@@ -457,6 +748,7 @@ $("lista").addEventListener("click", e => {
   if (btn) {
     if (btn.dataset.accion === "fav") toggle(favoritas, id);
     if (btn.dataset.accion === "coc") toggle(cocinadas, id);
+    if (btn.dataset.accion === "compra") { alternarCompra(id); return; }
     if (btn.dataset.accion === "del") { eliminarReceta(id); return; }
     render();
   } else {
@@ -472,6 +764,8 @@ $("lista").addEventListener("keydown", e => {
 ["buscador", "orden"].forEach(id => $(id).addEventListener("input", render));
 
 $("btn-duplicadas").addEventListener("click", abrirDuplicadas);
+$("btn-compra").addEventListener("click", () => abrirCompra());
+actualizarContadorCompra();
 
 $("azar").addEventListener("click", () => {
   const lista = filtradas();
@@ -518,6 +812,12 @@ fetch("recipes.json")
   .then(r => { if (!r.ok) throw new Error("No se pudo cargar recipes.json"); return r.json(); })
   .then(data => {
     recetas = data;
+    const idsExistentes = new Set(todas().map(r => r.mediaId || r.id));
+    let podada = false;
+    Object.keys(listaCompra).forEach(id => {
+      if (!idsExistentes.has(id)) { delete listaCompra[id]; podada = true; }
+    });
+    if (podada) guardar();
     render();
   })
   .catch(err => { $("estado").textContent = "No se pudieron cargar las recetas: " + err.message; });
